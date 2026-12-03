@@ -1,4 +1,11 @@
-# ADP — accident de plongée, version 13.0.0 (version principale)
+# ADP — accident de plongée, version 13.1.0 (version principale)
+
+> **Consultation unique (13.1.0).** Sous « Type de consultation », une consultation **initiale** peut être cochée « consultation unique :
+> pas de suivi prévu, elle vaut consultation de sortie ». Le patient quitte alors le volet « patients en cours » **24 heures après la date et
+> l'heure de la consultation** (minuit du jour de la consultation si l'heure manque) ; d'ici là sa pastille porte « C. unique » et sa bulle
+> d'aide donne l'heure de disparition. Si une fiche plus récente du même dossier est enregistrée (suivi, séance, sortie), la case est sans effet
+> et les règles habituelles s'appliquent. La case disparaît (et la valeur est effacée) si le type passe à suivi, sortie ou séance.
+> Colonne `cons_unique` (1 = oui) dans `donnees_neuro.csv`.
 
 > **Onglets validés et onglets en essai (13.0.0).** Seules les fiches d'accident de plongée, d'OPI et mixtes s'écrivent dans le dossier
 > de données (fichier JSON dans `fiches`, ligne de `donnees_neuro.csv`) et partent par le couplage. Les autres onglets — intoxication au CO,

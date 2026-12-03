@@ -2056,6 +2056,7 @@ const SPEC = [
    hint:"Choisi à l'ouverture d'une nouvelle fiche ; modifiable ici. Il détermine l'interface et ce que la synthèse met en avant (OPI : l'examen cardio-respiratoire ; intoxication au CO : une interface propre). Les autres cadres (embolie gazeuse, consultations programmées…) arrivent dans les prochaines versions."},
   {k:'fiche_type', l:'Type de consultation', t:'choice', o:FTYPE, full:1, req:1,
    hint:"Initiale : prise en charge en urgence. Suivi : évolution. Sortie : compte rendu de séjour. Séance : une recompression cotée en quelques clics, sans examen clinique (numérotée EX3b, EX3c…)."},
+  {k:'cons_unique_box', t:'html', fn:()=>embedHTML(['cons_unique'], '', true), full:1, nofill:1, depFn:()=>ftype()===1},
   {k:'dossier',   l:"N° de dossier / identifiant patient", t:'txt', req:1, hint:"Identifiant que vous choisissez. Un numéro déjà connu remplit automatiquement l'identité et l'accident."},
   {k:'nom',       l:'Nom',     t:'txt', pii:1, not:[4]},
   {k:'prenom',    l:'Prénom',  t:'txt', pii:1, not:[4]},
@@ -3114,6 +3115,12 @@ const SPEC = [
   {k:'ex_pneumo_l', l:'Anomalies respiratoires', t:'multi', o:EX_PNEUMO_L, full:1, dep:['ex_pneumo',[1]]},
   {k:'ex_abdo_l', l:'Anomalies abdominales', t:'multi', o:EX_ABDO_L, full:1, dep:['ex_abdo',[1]]},
   {k:'ex_loco_l', l:'Anomalies locomotrices', t:'multi', o:EX_LOCO_L, full:1, dep:['ex_loco',[1]]}
+]},
+/* 13.1.0 : consultation initiale unique, qui vaut sortie (case affichée sous « Type de consultation », embedded) ; en fin de SPEC, les colonnes existantes ne bougent pas */
+{id:'cons_unique_s', t:'Consultation unique', cols:1, page:1, noghost:1, embedded:1, when:()=>false, f:[
+  {k:'cons_unique', l:'Consultation unique', dl:'Consultation initiale unique valant sortie (1 = oui)', t:'check',
+   cl:'Consultation unique : pas de suivi prévu, elle vaut consultation de sortie', full:1, nofill:1,
+   hint:'Pour un patient vu une seule fois (pas de recompression ou de suivi à venir). Une fois la fiche enregistrée, le patient quitte les « patients en cours » 24 heures après l’heure de la consultation. Une fiche plus récente du même dossier (suivi, séance, sortie) annule l’effet de la case.'}
 ]}
 ];
 
@@ -3838,6 +3845,7 @@ function computeAll(){
 
   reprisesInit();
   adpCalc(); coCalc(); chrCalc(); embCalc(); urgCalc(); asiaMasqueCalc();
+  if(ftype()!==1 && REC.d.cons_unique!=null) delete REC.d.cons_unique;            // la consultation unique n'existe que pour une consultation initiale
 
   const au = orlAudio();
   if(au.code===9){ delete d.orl_interp; delete d.orl_interp_txt; }
@@ -10347,7 +10355,7 @@ function sortedDB(){
    l'explique (diagnostic) et propose ce qui fonctionne : « Exporter tout en JSON » (dossier choisi, ou archive
    ZIP), téléchargement du JSON à chaque enregistrement, import d'un dossier ou d'une archive.
    ===================================================================== */
-const APP_VERSION = '13.0.0';
+const APP_VERSION = '13.1.0';
 /* hasPicker teste une fonction de l'API au moment de s'en servir : une extension ou un réglage du navigateur peut la retirer */
 const hasPicker = name => { try{ return typeof window[name] === 'function'; }catch(e){ return false; } };
 let FSA = hasPicker('showDirectoryPicker');
@@ -11362,8 +11370,14 @@ function jourFiche(f){
 /* auj : le jour pris pour « aujourd'hui » (AAAA-MM-JJ ; celui d'aujourd'hui par défaut). Rend les patients en cours, par ordre alphabétique :
    {dossier, nom, prenom, sexe, ddn, ay (âge à la dernière fiche), cls (couleur), last (fiche la plus récente), n (examens), ns (séances), sortie (jour de la sortie enregistrée, s'il y en a une),
    hdj ({depuis, lieu} : le patient est en hospitalisation de jour depuis la consultation de sortie de ce jour-là)} */
-function patientsEnCours(auj){
-  auj = auj || iso(new Date());
+/* l'instant où une consultation unique cesse d'être « en cours » : 24 h après sa date et son heure (minuit si l'heure manque), en ms */
+function finUnique(f){
+  const j = jourFiche(f); if(!j) return 0;
+  const t = new Date(j+'T'+(/^\d\d:\d\d$/.test(f.d.heure_ex || '') ? f.d.heure_ex : '00:00')).getTime();
+  return isNaN(t) ? 0 : t + 24*3600000;
+}
+function patientsEnCours(auj, now){
+  auj = auj || iso(new Date()); now = now || Date.now();
   const by = new Map();
   DB.forEach(f=>{
     const k = f.d.dossier; if(k==null || k==='') return;                   // un patient est identifié par son numéro de dossier
@@ -11383,6 +11397,9 @@ function patientsEnCours(auj){
     if(p.sortie && p.sortie < auj) return;                                    // sortie enregistrée la veille ou avant : le patient n'est plus en cours
     p.fiches.sort((a,b)=>stamp(b).localeCompare(stamp(a)));                   // la fiche la plus récente d'abord
     p.last = p.fiches[0];
+    /* consultation unique (initiale valant sortie) : si c'est la fiche la plus récente, le patient sort 24 h après la consultation */
+    const pu = p.fiches.slice().sort((a,b)=>stp(b).localeCompare(stp(a)))[0];
+    if(pu && (pu.d.fiche_type || 1) === 1 && +pu.d.cons_unique === 1){ const fin = finUnique(pu); if(fin && now >= fin) return; p.unique = fin; }
     const pick = k => { const f = p.fiches.find(x=>x.d[k]!=null && x.d[k]!==''); return f ? f.d[k] : ''; };    // la valeur de la fiche la plus récente qui en porte une
     p.nom = pick('nom'); p.prenom = pick('prenom'); p.ddn = pick('ddn'); p.sexe = pick('sexe');
     p.ay = p.ddn ? ageYM(p.ddn, p.last.d.date_ex || auj) : null;               // l'âge à la date de la dernière fiche, comme dans son bandeau
@@ -11401,14 +11418,15 @@ function pastilleHTML(p, cur, modal){
   const ident = (nom || pre) ? (nom ? '<b>'+esc(nom)+'</b>' : '')+(nom && pre ? ' ' : '')+esc(pre) : '<i>Dossier '+esc(p.dossier)+'</i>';
   const tip = 'Dossier '+p.dossier+' · '+exCompte(p)+' · dernière fiche : '+(d.num_ex!=null ? 'examen '+exLabel(d)+', ' : '')+frDate(d.date_ex)+(d.heure_ex ? ' à '+d.heure_ex : '')+
     (p.sortie ? ' · consultation de sortie enregistrée aujourd’hui : cette pastille disparaîtra demain' : '')+
+    (p.unique ? ' · consultation unique : cette pastille disparaîtra le '+frDate(iso(new Date(p.unique)))+' à '+hhmm(new Date(p.unique)) : '')+
     (p.hdj ? ' · hospitalisation de jour depuis le '+frDate(p.hdj.depuis)+(p.hdj.lieu ? ' ('+p.hdj.lieu+')' : '')+' : la pastille reste jusqu’à la consultation de sortie qui met fin à l’hospitalisation de jour' : '')+
     ' — cliquer pour ouvrir cette fiche'+(modal ? '' : ' ; la liste du bas ne montre alors que les fiches de ce patient');
   return '<button type="button" class="pst '+p.cls+(cur ? ' cur' : '')+'" data-dossier="'+esc(p.dossier)+'" data-tip="'+esc(tip)+'" '+
     'aria-label="'+esc(((nom+' '+pre).trim() || 'Dossier '+p.dossier)+(age ? ', '+age : '')+(p.hdj ? ', hospitalisation de jour' : '')+' : ouvrir la dernière fiche')+'" '+
     'onclick="'+(modal ? 'closeModal();' : '')+'loadFiche(\''+jsq(p.last.id)+'\''+(modal ? '' : ',1')+')">'+
-    '<span class="pstn">'+ident+(p.hdj ? ' <span class="psth">HDJ</span>' : '')+'</span>'+(age ? ' <span class="psta">'+esc(age)+'</span>' : '')+'</button>';
+    '<span class="pstn">'+ident+(p.hdj ? ' <span class="psth">HDJ</span>' : '')+(p.unique ? ' <span class="psth">C. unique</span>' : '')+'</span>'+(age ? ' <span class="psta">'+esc(age)+'</span>' : '')+'</button>';
 }
-const ENCOURS_TIP = 'Les patients dont la consultation de sortie n’est pas enregistrée. Une fois enregistrée, la pastille reste affichée jusqu’à la fin de la journée et disparaît le lendemain. Un patient orienté en hospitalisation de jour (mention « HDJ ») reste affiché jusqu’à la consultation de sortie qui met fin à l’hospitalisation de jour. Un clic ouvre la dernière fiche du patient et limite la liste du bas à ses fiches.';
+const ENCOURS_TIP = 'Les patients dont la consultation de sortie n’est pas enregistrée. Une fois enregistrée, la pastille reste affichée jusqu’à la fin de la journée et disparaît le lendemain. Une consultation initiale cochée « consultation unique » vaut sortie : la pastille (mention « C. unique ») disparaît 24 heures après l’heure de la consultation. Un patient orienté en hospitalisation de jour (mention « HDJ ») reste affiché jusqu’à la consultation de sortie qui met fin à l’hospitalisation de jour. Un clic ouvre la dernière fiche du patient et limite la liste du bas à ses fiches.';
 function enCoursHTML(L, doss, modal){
   return '<div class="sidecap" data-tip="'+esc(ENCOURS_TIP)+'">Patients en cours<span class="badge">'+L.length+'</span></div>'+
     (L.length ? '<div class="pstl'+(modal ? ' pstm' : '')+'">'+L.map(p=>pastilleHTML(p, !modal && p.dossier === doss, modal)).join('')+'</div>'
@@ -11433,6 +11451,8 @@ function armMinuit(){
   MINUIT_T = setTimeout(()=>{ renderEnCours(); armMinuit(); }, Math.min(msAvantMinuit() + 2000, 2147000000));
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && ENCOURS_JOUR && ENCOURS_JOUR !== iso(new Date())){ renderEnCours(); armMinuit(); } });
+/* consultations uniques : leur fin (H+24) tombe à toute heure ; un recalcul par minute, sans effet sur l'affichage si rien n'a changé */
+setInterval(()=>{ if(!document.hidden && DB.some(f=>+f.d.cons_unique===1)) renderEnCours(); }, 60000);
 
 /* ---------- bandeau patient ---------- */
 let PATBAR_HTML = null;
@@ -13235,6 +13255,8 @@ function openFiches(){
 /* ---------- aide ---------- */
 function openHelp(){
   modalHTML('<h3>Mode d\'emploi</h3>'+
+  '<p><b>Nouveautés de la 13.1.0 : consultation unique.</b> Sous « Type de consultation », une consultation initiale peut être cochée <b>consultation unique</b> (pas de suivi prévu) : elle vaut consultation de sortie. '+
+  'Le patient quitte les « patients en cours » <b>24 heures après l’heure de la consultation</b> ; d’ici là, sa pastille porte la mention « C. unique ». Une fiche plus récente du même dossier (suivi, séance, sortie) annule l’effet de la case. Nouvelle colonne <code>cons_unique</code> dans le fichier de données.</p>'+
   '<p><b>Version 13.0.0 : version principale.</b> La version d’essai devient la version utilisable : base de fiches « adp », celle de la version principale (les fiches déjà enregistrées par la version principale sont reprises telles quelles ; celles saisies dans la version d’essai, base « adp-test », n’y sont pas). '+
   'Onglets <b>validés</b> : accident de plongée, OPI et mixte (la même fiche) ; leurs fiches s’enregistrent comme avant dans le dossier de données (fichier JSON dans <code>fiches</code>, <code>donnees_neuro.csv</code>) et partent par le couplage. '+
   'Les autres onglets (CO, embolie gazeuse, autres urgences, chronique, off-label, expertise, afflux massif, plannings d’astreinte et des tables) restent <b>en essai</b> : utilisables, signalés par le bandeau orange, mais leurs fiches sont des <b>fiches de test</b> conservées dans ce navigateur uniquement — rien n’est écrit dans le dossier de données, rien ne part par le couplage des fiches.</p>'+
