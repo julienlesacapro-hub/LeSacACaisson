@@ -1,4 +1,12 @@
-# ADP — accident de plongée, version 12.8.2 (version d'essai)
+# ADP — accident de plongée, version 13.0.0 (version principale)
+
+> **Onglets validés et onglets en essai (13.0.0).** Seules les fiches d'accident de plongée, d'OPI et mixtes s'écrivent dans le dossier
+> de données (fichier JSON dans `fiches`, ligne de `donnees_neuro.csv`) et partent par le couplage. Les autres onglets — intoxication au CO,
+> embolie gazeuse, autres urgences, consultation chronique, off-label, expertise, afflux massif, plannings d'astreinte et des tables — sont
+> **en essai** : ils s'utilisent normalement, un bandeau orange le rappelle, mais leurs fiches sont des **fiches de test** gardées dans ce
+> navigateur, sur ce poste : rien dans le dossier de données, rien dans le CSV, pas de couplage des fiches, pas de téléchargement automatique
+> du JSON. Les plannings ne sont pas écrits dans `plannings/`. L'événement d'afflux reste partagé par le couplage. Les exports manuels
+> (sauvegarde JSON, CSV téléchargé) contiennent toutes les fiches du poste, fiches de test comprises.
 
 Fichier unique : `index.html`. Aucune dépendance externe, aucun compte. Aucun réseau, sauf deux fonctions facultatives : la dictée vocale, et — depuis la 11.1.1 — le couplage
 entre appareils par Firebase (désactivé par défaut, chiffré de bout en bout, voir *Le couplage entre appareils*).
@@ -22,7 +30,7 @@ plein écran, démarrage sans réseau. Voir *Installer sur téléphone et tablet
 | Fichier exploitable, incrémental | `donnees_neuro.csv` | Réécrit automatiquement à chaque enregistrement de fiche |
 
 Un seul CSV pour tous les patients, toutes les consultations et tous les types de document.
-Une ligne = une fiche. 1295 colonnes (1264 en 12.7.1, 1249 en 12.6.1, 1215 en 12.5.2 et 12.5.3, 1211 en 12.5.1, 1176 en 12.4.2, 1122 en 12.4.1, 1081 en 12.1.2 à 12.3.1, 1054 avant).
+Une ligne = une fiche. 1296 colonnes (1295 en 12.8.1 et 12.8.2, 1264 en 12.7.1, 1249 en 12.6.1, 1215 en 12.5.2 et 12.5.3, 1211 en 12.5.1, 1176 en 12.4.2, 1122 en 12.4.1, 1081 en 12.1.2 à 12.3.1, 1054 avant).
 
 Sans bouton de plus, chaque enregistrement écrit aussi la fiche entière au format **JSON** dans le
 dossier de données (un fichier par fiche), et chaque ouverture relit ce dossier pour la recherche d'un
@@ -592,6 +600,15 @@ Le cadre **Embolie gazeuse** s'ouvre, avec une **interface proposée, à valider
 - **Délai événement → mise en pression** : calculé d'après la date et l'heure de l'événement et l'heure de mise en pression ; tant que la mise en pression n'est pas saisie, l'encart dit depuis combien de temps l'événement a eu lieu. En rouge au-delà de **6 heures** : chez 36 patients traités par OHB pour une embolie gazeuse cérébrale iatrogène, une recompression dans les 6 heures était associée à une évolution favorable à 24 heures (OR 9,1), et une ischémie ou un œdème à l'imagerie avant la recompression à une évolution moins favorable (Tekle et al., *Neurocrit Care* 2013, doi:10.1007/s12028-012-9683-3).
 - **Table** : la **B18** est proposée d'office, comme pour l'accident de plongée. **À valider par le service** (aucune règle de table propre à l'embolie gazeuse n'a été donnée).
 - La synthèse (« Le patient », « Circonstances de l'embolie », « Histoire des symptômes », examen neurologique puis cardio-respiratoire, « Délai jusqu'à la recompression ») et le papier (trois pages, titrées « EMBOLIE GAZEUSE ») suivent. De nouvelles colonnes s'ajoutent au CSV (`emb_*`).
+
+## Score ASIA dans les comptes rendus (depuis la 12.8.3)
+
+L'encart **Scores dans la synthèse** (onglet Examen neurologique), qui porte déjà les cases du score MEDSUBHYP et du score vestibulaire, porte une troisième case : **Score ASIA — ne pas le mentionner dans le compte rendu**.
+
+- **Cochée d'office** quand le diagnostic retenu (celui de la fiche, à défaut le plus récent du dossier) **n'est pas un accident de désaturation médullaire** ; **décochée d'office** quand il l'est. Sans diagnostic, ou pour un accident de désaturation dont le type n'est pas précisé, elle n'est pas touchée.
+- **Modifiable** : le choix de l'utilisateur est gardé tant que le diagnostic reste dans la même catégorie (médullaire ou non) ; si le diagnostic change de catégorie, la règle reprend la main.
+- Cochée, elle retire le **score ASIA** et la ligne « atteinte médullaire : niveau neurologique, AIS » de la **synthèse**, du **compte rendu d'hospitalisation** et du **texte court** (avis spécialisé). La grille ASIA reste calculée dans la fiche, sur ses pages d'examen imprimées et dans le fichier de données.
+- Nouvelle colonne du CSV : `sc_masquer_asia`.
 
 ## ECG et examen général détaillés, tous cadres (depuis la 12.4.2)
 
@@ -2233,7 +2250,7 @@ d = pd.read_csv("donnees_neuro.csv", sep=";", encoding="utf-8-sig")
 
 - Séparateur par défaut : point-virgule. Modifiable dans **Plus** › **Exporter les données** (virgule pour R et Python).
 - **Cellule vide = valeur manquante (NA).** Aucune valeur par défaut n'est inventée.
-- `dictionnaire_variables.csv` donne le libellé et le codage des 1295 colonnes.
+- `dictionnaire_variables.csv` donne le libellé et le codage des 1296 colonnes.
 
 ### Codages principaux
 
