@@ -1,10 +1,10 @@
 {
-  "name": "ADP TEST — accident de plongée",
-  "short_name": "ADP test",
+  "name": "ADP — accident de plongée",
+  "short_name": "ADP",
   "description": "ADP : prise en charge d'un accident de plongée au SMHEP. Consultation initiale, consultation de suivi et compte rendu de séjour, examen neurologique standardisé, score ASIA indicatif, scores de sévérité, impression A4 et fichier de données unique. Fonctionne entièrement hors ligne, les données restent sur l'appareil.",
   "lang": "fr",
   "dir": "ltr",
-  "id": "/Fiche-Neuro-Standardisee-test/",
+  "id": "/Fiche-Neuro-Standardisee/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

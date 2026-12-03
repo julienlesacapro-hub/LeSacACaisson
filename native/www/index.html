@@ -908,7 +908,7 @@ tr.af-hl td{background:#fff6d6;transition:background 1.5s}
    'test'      : version d'essai. Sa base locale (IndexedDB « adp-test »), son cache hors ligne (sw.js) et son nom d'application sont SÉPARÉS de ceux de la version principale : on peut l'essayer sans toucher aux fiches de la version
                  principale, même si les deux sont ouvertes dans le même navigateur et à la même adresse. Un bandeau le rappelle.
    'principal' : version de production (base « adp »). À la validation, changer ce mot ICI et dans sw.js, et le nom du manifeste (voir NOTICE : « Passer de la version test à Main »). */
-const CANAL = 'test';
+const CANAL = 'principal';
 const DB_NOM = CANAL === 'test' ? 'adp-test' : 'adp';
 if(CANAL === 'test'){ document.title = 'ADP TEST — accident de plongée'; }
 /* =====================================================================
@@ -974,9 +974,32 @@ const TOP_BTNS = [
   '|',
   {id:'refresh', ic:'refresh', tip:'Actualiser : relire le dossier de données connecté pour mettre à jour la communication avec lui (fiches ajoutées ou modifiées depuis un autre poste, autorisation du dossier) ; la liste des fiches est relue aussi', fn:'actualiserDossier()', cl:''}
 ];
+/* le bandeau d'essai : toujours dans la version d'essai ; dans la version principale, seulement sur un onglet non encore validé */
+function bandEssai(){
+  if(CANAL === 'test') return 'VERSION D’ESSAI '+APP_VERSION+' — base de fiches séparée de la version principale ; saisissez des données fictives';
+  let o = '';
+  try{
+    if(typeof AF_ON !== 'undefined' && AF_ON) o = 'afflux massif';
+    else if(typeof TBL_ON !== 'undefined' && TBL_ON) o = 'planning des tables';
+    else if(document.getElementById('ast_modal') && $('#mask').classList.contains('on')) o = 'planning d’astreinte';
+    else if(typeof REC !== 'undefined' && REC && REC.d && !REC._attenteCadre && ficheTest(REC)){
+      const c = CADRES.find(x => x.v === +cadreOf(REC.d)); o = c ? c.c : 'cet onglet';
+    }
+  }catch(e){ o = ''; }
+  if(!o) return '';
+  const pre = 'ONGLET EN ESSAI ('+o+') — non validé : ';
+  if(o === 'afflux massif') return pre+'rien n’est écrit dans le dossier de données (l’événement reste partagé par le couplage entre appareils)';
+  if(o.indexOf('planning') === 0) return pre+'le planning reste sur ce poste, rien n’est écrit dans le dossier de données';
+  return pre+'fiche de test conservée sur ce poste uniquement, rien n’est écrit dans le dossier de données ni partagé';
+}
+function bandMaj(){
+  const bt = $('#bandtest'); if(!bt) return;
+  const t = bandEssai();
+  if(bt.textContent !== t) bt.textContent = t;
+  bt.hidden = !t;
+}
 function buildTopbar(){
-  const bt = $('#bandtest');
-  if(bt){ bt.hidden = CANAL !== 'test'; bt.textContent = CANAL === 'test' ? 'VERSION D’ESSAI '+APP_VERSION+' — base de fiches séparée de la version principale ; saisissez des données fictives' : ''; }
+  bandMaj();
   const el = $('#topbar'); if(!el) return;
   el.innerHTML = '<span class="ttl" title="Accident de plongée — version '+APP_VERSION+'">ADP <small style="font-weight:400;opacity:.65">'+APP_VERSION+'</small></span>'+
     TOP_BTNS.map(b=> b==='|' ? '<span class="tbsep tbp"></span>' :
@@ -1539,6 +1562,14 @@ const CADRES = [
 const CADRE_OPTS = CADRES.filter(c=>c.actif).map(c=>({v:c.v, l:c.l}));
 const cadreInfo = v => CADRES.find(c=>c.v===v) || null;
 const cadreOf = d => (d && d.cadre) || 1;
+/* ---------- onglets validés et onglets en essai ----------
+   Seuls les cadres validés écrivent dans le dossier de données (fichier JSON de la fiche, donnees_neuro.csv) et partent
+   par le couplage. Les autres onglets sont utilisables, mais leurs fiches sont des FICHES DE TEST : elles restent dans
+   ce navigateur, sur ce poste, et le bandeau d'essai le rappelle. Pour valider un onglet : ajouter son numéro ici. */
+const CADRES_VALIDES = [1, 2, 3];                      // accident de plongée (ADD), OPI, mixte : la même fiche
+const PLANNINGS_DOSSIER = false;                       // plannings d'astreinte et des tables : pas encore écrits dans le dossier
+const cadreValide = d => CADRES_VALIDES.indexOf(+cadreOf(d)) >= 0;
+const ficheTest = r => !!(r && r.d && !cadreValide(r.d));
 const chrLike = d => { const c = cadreOf(d); return c === 7 || c === 8; };          // hyperbarie chronique et consultation hors indications reconnues : la même consultation programmée (12.7.1)
 /* Tables de recompression, avec leur durée en minutes (m). La durée sert à proposer
    l'heure de fin à partir de l'heure de mise en pression ; l'heure de fin reste modifiable.
@@ -4693,6 +4724,7 @@ function renderForm(){
   if(fid){ try{ ss=ae.selectionStart; se=ae.selectionEnd; }catch(e){} }
   renderFormInner();
   try{ astLectureSeule(); }catch(e){}
+  bandMaj();
   if(fid){ const el=document.getElementById(fid);
     if(el){ el.focus(); if(ss!=null){ try{ el.setSelectionRange(ss,se); }catch(e){} } } }
 }
@@ -10315,7 +10347,7 @@ function sortedDB(){
    l'explique (diagnostic) et propose ce qui fonctionne : « Exporter tout en JSON » (dossier choisi, ou archive
    ZIP), téléchargement du JSON à chaque enregistrement, import d'un dossier ou d'une archive.
    ===================================================================== */
-const APP_VERSION = '12.8.3';
+const APP_VERSION = '13.0.0';
 /* hasPicker teste une fonction de l'API au moment de s'en servir : une extension ou un réglage du navigateur peut la retirer */
 const hasPicker = name => { try{ return typeof window[name] === 'function'; }catch(e){ return false; } };
 let FSA = hasPicker('showDirectoryPicker');
@@ -10725,6 +10757,7 @@ async function renameDossierLocked(doss, by0){
 /* le fichier d'une fiche supprimée passe dans fiches/supprimees, avec une copie complète de la fiche ; knownPath : le fichier
    dans lequel la lecture du dossier vient de la trouver */
 async function trashFicheFileLocked(rec, knownPath){
+  if(ficheTest(rec) && !knownPath && !ownFiles(rec.id).length) return;    // fiche de test : jamais écrite dans le dossier
   const dir = await FD.save.h.getDirectoryHandle(DIR_FICHES, {create:true});
   const td = await dir.getDirectoryHandle(DIR_TRASH, {create:true});
   await writeIn(td, trashFile(rec), ficheJSON(rec));
@@ -10847,6 +10880,7 @@ async function exportPendingLocked(force){
     .forEach(p=>(SYNCMAP.save[p][2]||[]).forEach(x=>{ if(!fu.has(x[0]) || x[1] > fu.get(x[0])) fu.set(x[0], x[1]); }));
   const trashed = force ? new Map() : await listTrashLocked();
   const todo = DB.filter(r=>{
+    if(ficheTest(r)) return false;                                   // onglet en essai : la fiche reste sur ce poste
     if(force) return true;
     const u = fu.get(r.id);
     if(u!=null && (r.updated||'') <= u) return false;
@@ -10875,7 +10909,7 @@ async function exportPendingLocked(force){
 async function writeDataLocked(silent){
   if(FD.save.state!=='ok' || !FD.save.h) return false;
   try{
-    const recs = sortedDB(), dir = FD.save.h;
+    const recs = sortedDB().filter(r=>!ficheTest(r)), dir = FD.save.h;
     await writeIn(dir, 'donnees_neuro.csv', buildCSV(recs, SET.sep, SET.pii));
     await writeIn(dir, 'dictionnaire_variables.csv', buildDict(SET.sep, SET.pii));
     if(!silent) toast('Fichier de données et dictionnaire mis à jour');
@@ -10930,7 +10964,7 @@ function afterConnect(opt){
 /* après l'enregistrement d'une fiche : son fichier JSON, puis le CSV et le dictionnaire */
 function afterSave(rec, fresh, was){
   return withFolderLock(async()=>{
-    if(FD.save.state!=='ok' || !FD.save.h) return false;
+    if(FD.save.state!=='ok' || !FD.save.h || ficheTest(rec)) return false;
     let st = null;
     try{
       if(fresh){ st = await syncLocked(); await exportPendingLocked(false); }         // première connexion : lire avant d'écrire
@@ -11131,7 +11165,8 @@ async function saveFiche(){
   if(!REC.d.date_ex||!REC.d.heure_ex){ toast("Date et heure de l'examen obligatoires"); return; }
   /* Dossier de données : prêt, à autoriser, ou à choisir pour la première fois. Lancé avant tout await, car
      le navigateur n'ouvre le sélecteur ou la demande d'autorisation que sur un geste de l'utilisateur. */
-  const folder = ensureFolderOnSave();
+  const essai = ficheTest(REC);                                                    // onglet en essai : rien dans le dossier de données
+  const folder = essai ? Promise.resolve(null) : ensureFolderOnSave();
   REC.updated=new Date().toISOString();
   /* les saisies de dates en cours de frappe sont un état d'affichage, pas une donnée */
   const snap = JSON.parse(JSON.stringify(REC));
@@ -11149,9 +11184,9 @@ async function saveFiche(){
   const fo = await folder;
   const w = (fo && fo.ok) ? await afterSave(me || snap, !!fo.fresh, was) : false;
   /* pas de dossier de données prêt : le JSON de la fiche est téléchargé si l'option est cochée */
-  const dn = (!w && SET.autoDl) ? downloadFiche(me || snap) : '';
+  const dn = (!w && !essai && SET.autoDl) ? downloadFiche(me || snap) : '';
   renderList(); renderForm(); updateBar();
-  toast('Fiche enregistrée'+saveNote(w, dn));
+  toast(essai ? 'Fiche de test enregistrée sur ce poste uniquement (onglet en essai : rien n’est écrit dans le dossier de données)' : 'Fiche enregistrée'+saveNote(w, dn));
 }
 /* le JSON d'une fiche, téléchargé : il part dans le dossier de téléchargement du navigateur */
 function downloadFiche(rec){
@@ -11291,7 +11326,7 @@ function renderList(){
     });
   const el=$('#list'); if(!el) return;
   el.innerHTML = recs.length? recs.map(f=>'<div class="fitem'+(REC&&f.id===REC.id?' cur':'')+'" onclick="loadFiche(\''+f.id+'\')">'+
-    '<div class="d">'+esc(f.d.dossier||'(sans numero de dossier)')+(f.d.num_ex!=null?' <span class="badge">ex. '+exLabel(f.d)+'</span>':'')+'</div>'+
+    '<div class="d">'+esc(f.d.dossier||'(sans numero de dossier)')+(f.d.num_ex!=null?' <span class="badge">ex. '+exLabel(f.d)+'</span>':'')+(ficheTest(f)?' <span class="badge" style="background:#b45309;color:#fff" title="Fiche de test (onglet en essai) : conservée sur ce poste uniquement, non écrite dans le dossier de données">test</span>':'')+'</div>'+
     '<div class="m">'+frDate(f.d.date_ex)+' '+(f.d.heure_ex||'')+(f.d.ad_num?' &middot; AD n&deg; '+esc(f.d.ad_num):'')+(f.d.examinateur?' &middot; '+esc(f.d.examinateur):'')+
     '<button class="clr" style="float:right" title="Supprimer" onclick="delFiche(\''+f.id+'\',event)">&#10006;</button></div></div>').join('')
     : '<div style="color:#8a94a3;font-size:12px;padding:6px">Aucune fiche enregistree.</div>';
@@ -11483,6 +11518,7 @@ function watchHdr(){
   if(window.ResizeObserver) new ResizeObserver(set).observe(hd); else window.addEventListener('resize', set);
 }
 function updateBar(){
+  bandMaj();
   const s=$('#dbstate'); if(!s) return;
   updatePatBar(); updatePdfTip();
   const st = folderStatusHTML();
@@ -11514,7 +11550,7 @@ function modalHTML(h){ if(EDIT_ASK) return;                 // la question « mo
   '<button class="tb" onclick="closeModal()">Fermer</button></div>'; $('#mask').classList.add('on'); }
 /* user : fermeture voulue par l'utilisateur (Échap, clic à côté) ; pendant la question, une fermeture demandée par le code est ignorée, et celle de l'utilisateur répond « non », sauf pendant les 0,6 seconde qui suivent l'affichage
    (un double clic sur une réponse, une touche tapée en cours de saisie, ne doivent pas répondre à la place de l'utilisateur) */
-function closeModal(user){ if(EDIT_ASK){ if(user === true && Date.now() - EDIT_T0 >= 600) editReponse(false); return; } $('#mask').classList.remove('on'); }
+function closeModal(user){ if(EDIT_ASK){ if(user === true && Date.now() - EDIT_T0 >= 600) editReponse(false); return; } $('#mask').classList.remove('on'); bandMaj(); }
 let toastT=null;
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on');
   clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),Math.max(2600,Math.min(9000,String(m).length*60))); }
@@ -13199,6 +13235,9 @@ function openFiches(){
 /* ---------- aide ---------- */
 function openHelp(){
   modalHTML('<h3>Mode d\'emploi</h3>'+
+  '<p><b>Version 13.0.0 : version principale.</b> La version d’essai devient la version utilisable : base de fiches « adp », celle de la version principale (les fiches déjà enregistrées par la version principale sont reprises telles quelles ; celles saisies dans la version d’essai, base « adp-test », n’y sont pas). '+
+  'Onglets <b>validés</b> : accident de plongée, OPI et mixte (la même fiche) ; leurs fiches s’enregistrent comme avant dans le dossier de données (fichier JSON dans <code>fiches</code>, <code>donnees_neuro.csv</code>) et partent par le couplage. '+
+  'Les autres onglets (CO, embolie gazeuse, autres urgences, chronique, off-label, expertise, afflux massif, plannings d’astreinte et des tables) restent <b>en essai</b> : utilisables, signalés par le bandeau orange, mais leurs fiches sont des <b>fiches de test</b> conservées dans ce navigateur uniquement — rien n’est écrit dans le dossier de données, rien ne part par le couplage des fiches.</p>'+
   '<p><b>Nouveautés de la 12.8.3 (version d’essai).</b> Dans « Scores dans la synthèse », avec MEDSUBHYP et le score vestibulaire, une case <b>ne pas mentionner le score ASIA</b> dans la synthèse, le compte rendu d’hospitalisation et le texte court ; elle est <b>cochée d’office</b> quand le diagnostic retenu n’est pas un accident de désaturation médullaire (modifiable).</p>'+
   '<p><b>Nouveautés de la 12.8.2 (version d’essai).</b> Le cadre « hors AMM » s’appelle désormais <b>Consultation spécialisée hors indications reconnues (off-label)</b> ; ses titres, son compte rendu et son document imprimé suivent.</p>'+
   '<p><b>Nouveautés de la 12.8.1 (version d’essai) : consultation d’expertise.</b><br>'+
@@ -13908,7 +13947,7 @@ async function openAfflux(){
   if(DIRTY && !confirm('La fiche en cours contient des modifications non enregistrées. Continuer ?')) return;
   if(!AF) await afLoad();
   if(!AF){ AF = afDefaut(); afSave(); }
-  TBL_ON = false; AF_ON = true; DIRTY = false; afRender(); updatePatBar(); window.scrollTo(0,0);
+  TBL_ON = false; AF_ON = true; DIRTY = false; afRender(); updatePatBar(); bandMaj(); window.scrollTo(0,0);
   setTimeout(()=>{ const i = $('#af_code'); if(i) i.focus(); }, 60);
 }
 function afQuitter(){ AF_ON = false; REC = blank(); REC._attenteCadre = true; renderForm(); updateBar(); }
@@ -14564,7 +14603,7 @@ function astMerge(a, b){
 const astSig = x => JSON.stringify(['roles', 'personnes', 'creneaux', 'designations'].map(k => (x[k] || []).map(y => y.id + '@' + y.t).sort())) + JSON.stringify(x.admin || null);
 /* dans le verrou des dossiers : lire plannings/astreinte.json, fusionner, réécrire si le dossier n'a pas tout */
 async function astSyncLocked(){
-  if(!FSA || FD.save.state !== 'ok' || !FD.save.h || !AST) return;
+  if(!PLANNINGS_DOSSIER || !FSA || FD.save.state !== 'ok' || !FD.save.h || !AST) return;
   const dir = await FD.save.h.getDirectoryHandle(AST_DIR, {create:true});
   let f = null;
   try{ const fh = await dir.getFileHandle(AST_FILE); f = JSON.parse(await (await fh.getFile()).text()); }catch(e){ f = null; }
@@ -14646,7 +14685,7 @@ function astAjout(liste){
   else { const n = String(($('#ast_nn') || {}).value || '').trim(), r = ($('#ast_nr') || {}).value; if(!n){ toast('Nom'); return; } AST.personnes.push({id:afUid('u'), nom:n, role:r, actif:1, t:astNow()}); }
   astSave();
 }
-function astActualiser(){ if(FSA && FD.save.state === 'ok' && FD.save.h) withFolderLock(astSyncLocked).then(() => { toast('Planning d’astreinte relu'); astOpen(); }).catch(e => toast('Lecture impossible : '+errTxt(e))); else toast('Aucun dossier de données connecté : le planning reste sur ce poste (export et import possibles)'); }
+function astActualiser(){ if(!PLANNINGS_DOSSIER){ toast('Onglet en essai : le planning reste sur ce poste (export et import possibles)'); return; } if(FSA && FD.save.state === 'ok' && FD.save.h) withFolderLock(astSyncLocked).then(() => { toast('Planning d’astreinte relu'); astOpen(); }).catch(e => toast('Lecture impossible : '+errTxt(e))); else toast('Aucun dossier de données connecté : le planning reste sur ce poste (export et import possibles)'); }
 
 /* ---------- affichage ---------- */
 function astCoordHTML(){
@@ -14681,7 +14720,7 @@ function astOpen(){
   const H = astVis(AST.designations).slice().sort((a, b) => b.debut.localeCompare(a.debut)).slice(0, 15);
   if(H.length) h += '<h4>Désignations récentes</h4><ul class="af-sub">'+H.map(d => '<li>'+astHM(d.debut)+' : <b>'+esc(astNom(d.p))+'</b> désigné par '+esc(astNom(d.par))+(d.fin ? ', jusqu’à '+astHM(d.fin) : '')+(d.motif ? ' — '+esc(d.motif) : '')+'</li>').join('')+'</ul>';
   /* fichier */
-  h += '<h4>Fichier</h4><div class="af-pl">'+(FSA && FD.save.state === 'ok' ? 'Dossier de données connecté'+(AST_LU ? ', relu à '+hhmm(new Date(AST_LU)) : '') : 'Pas de dossier de données connecté : le planning reste sur ce poste')+
+  h += '<h4>Fichier</h4><div class="af-pl">'+(!PLANNINGS_DOSSIER ? 'Onglet en essai : le planning reste sur ce poste, il n’est pas écrit dans le dossier de données' : FSA && FD.save.state === 'ok' ? 'Dossier de données connecté'+(AST_LU ? ', relu à '+hhmm(new Date(AST_LU)) : '') : 'Pas de dossier de données connecté : le planning reste sur ce poste')+
        ' <button class="mini" onclick="astActualiser()">relire maintenant</button> <button class="mini" onclick="astExport()">exporter</button> <label class="mini" style="cursor:pointer">importer<input type="file" accept=".json" hidden onchange="astImport(this)"></label></div>';
   /* administration */
   h += '<h4>Administration</h4>';
@@ -14697,7 +14736,7 @@ function astOpen(){
       '</table></div><div class="af-pl">Ajouter : <input id="ast_nn" placeholder="Nom" style="width:160px"> <select id="ast_nr">'+R.map(r => '<option value="'+r.id+'">'+esc(r.l)+'</option>').join('')+'</select> <button class="mini" onclick="astAjout(\'personnes\')">+ personne</button></div>';
     h += '<div class="af-pl">Nouveau code d’administration : <input id="ast_npin" type="password" style="width:120px"> <button class="mini" onclick="astAdminCode()">changer</button> <button class="mini" onclick="AST_ADMIN=false;astOpen()">verrouiller</button></div>';
   }
-  modalHTML(h+'</div>');
+  modalHTML(h+'</div>'); bandMaj();
 }
 
 /* ---------- consultation d'hyperbarie chronique : aides et calculs (12.4.1) ---------- */
@@ -14869,7 +14908,7 @@ function tblMerge(a, b){
 }
 const tblSig = x => JSON.stringify(['resas', 'annul'].map(k => (x[k] || []).map(y => y.id + '@' + y.t).sort())) + String((x.params || {}).t || '');
 async function tblSyncLocked(){
-  if(!FSA || FD.save.state !== 'ok' || !FD.save.h || !TBL) return;
+  if(!PLANNINGS_DOSSIER || !FSA || FD.save.state !== 'ok' || !FD.save.h || !TBL) return;
   const dir = await FD.save.h.getDirectoryHandle(AST_DIR, {create:true});
   let f = null;
   try{ const fh = await dir.getFileHandle(TBL_FILE); f = JSON.parse(await (await fh.getFile()).text()); }catch(e){ f = null; }
@@ -15078,7 +15117,7 @@ async function openTables(){
   if(DIRTY && !confirm('La fiche en cours contient des modifications non enregistrées. Continuer ?')) return;
   if(!TBL) await tblLoad();
   if(!TBL_LUNDI){ const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); TBL_LUNDI = iso(d); }
-  AF_ON = false; TBL_ON = true; DIRTY = false; tblRender(); updatePatBar(); window.scrollTo(0, 0);
+  AF_ON = false; TBL_ON = true; DIRTY = false; tblRender(); updatePatBar(); bandMaj(); window.scrollTo(0, 0);
   if(FSA && FD.save.state === 'ok' && FD.save.h) withFolderLock(tblSyncLocked).catch(() => {});
 }
 function tblQuitter(){ TBL_ON = false; REC = blank(); REC._attenteCadre = true; renderForm(); updateBar(); }
@@ -15120,7 +15159,7 @@ function tblRender(){
     (C.length ? C.map(c => '<tr><td>'+esc([c.prenom, c.nom].filter(Boolean).join(' ') || '—')+'</td><td>'+esc(c.dossier)+'</td><td>'+c.fait+(c.total ? '/'+c.total : '')+' réalisée(s)</td><td>'+(c.next ? frDate(c.next.date)+' '+c.next.h : (c.aPlanifier ? '<span style="color:#b45309">à planifier</span>' : '—'))+'</td>'+
       '<td class="af-nw">'+(c.aPlanifier && gere ? '<button class="mini" onclick="tblPlanCureUI(\''+esc(c.dossier)+'\')">planifier</button> ' : '')+(c.manque && gere ? '<button class="mini" onclick="tblPlanCureUI(\''+esc(c.dossier)+'\')" title="Des séances annulées manquent à la cure">compléter ('+c.manque+')</button> ' : '')+'<button class="mini" onclick="tblRdvPatient(\''+esc(c.dossier)+'\')">imprimer</button> <button class="mini" onclick="tblMailConf(\''+esc(c.dossier)+'\')">courriel</button></td></tr>').join('') : '<tr><td colspan="5" class="af-sub">Aucune cure.</td></tr>')+
     '</table></div><div class="af-sub" style="margin-top:6px">Une cure se planifie depuis la consultation d’hyperbarie chronique (conclusion et prescription), ou ici pour une prescription retenue. Cliquez un patient pour valider la table réalisée (rôle autorisé), le noter absent, le déplacer ou lui écrire. '+
-    (FSA && FD.save.state === 'ok' ? 'Planning rangé dans le dossier de données (plannings/tables.json)'+(TBL_LU ? ', relu à '+hhmm(new Date(TBL_LU)) : '')+'.' : 'Pas de dossier de données connecté : le planning reste sur ce poste.')+'</div></div></div>';
+    (!PLANNINGS_DOSSIER ? 'Onglet en essai : le planning reste sur ce poste, il n’est pas écrit dans le dossier de données.' : FSA && FD.save.state === 'ok' ? 'Planning rangé dans le dossier de données (plannings/tables.json)'+(TBL_LU ? ', relu à '+hhmm(new Date(TBL_LU)) : '')+'.' : 'Pas de dossier de données connecté : le planning reste sur ce poste.')+'</div></div></div>';
   $('#form').innerHTML = h+'</div>';
 }
 /* ---------- paramètres (administrateur) ---------- */
@@ -16007,7 +16046,7 @@ function fbDeleted(id){ if(fbOn() && FB.kEnc){ FB.q.delete(id); fbSendTomb(id); 
 
 /* ---------- les envois ---------- */
 function fbTouch(){
-  if(!fbOn() || !REC || EDIT_ASK || !REC.d || !REC.d.dossier || !FB_ID_RE.test(REC.id)) return;
+  if(!fbOn() || !REC || EDIT_ASK || !REC.d || !REC.d.dossier || !FB_ID_RE.test(REC.id) || ficheTest(REC)) return;
   fbMark(REC);
   FB.q.add(REC.id);
   if(FB.ready) fbFlushSoon(700);
@@ -16015,7 +16054,7 @@ function fbTouch(){
 function fbFlushSoon(ms){ clearTimeout(FB.tq); FB.tq = setTimeout(fbFlush, ms == null ? 700 : ms); }
 async function fbPushFiche(fid){
   const f = fbRecord(fid);
-  if(!f || !f.d || !f.d.dossier || !FB_ID_RE.test(fid) || TOMB[fid]) return 0;
+  if(!f || !f.d || !f.d.dossier || !FB_ID_RE.test(fid) || TOMB[fid] || ficheTest(f)) return 0;
   const cur = fbFlat(f), base = FB.base[fid] || {}, ft = (FB.ft[fid] = FB.ft[fid] || {}), ct = (FB.ct[fid] = FB.ct[fid] || {}), now = fbNow(), L = [];
   Object.keys(cur).forEach(k => { if(base[k] !== cur[k] && (ft[k] || 0) > (ct[k] || 0)) L.push({k:k, v:cur[k]}); });                 // seulement ce qui a été modifié ici après le nuage
   Object.keys(base).forEach(k => { if(!(k in cur) && !fbSkip(k) && (ft[k] || 0) > (ct[k] || 0)) L.push({k:k, x:1}); });

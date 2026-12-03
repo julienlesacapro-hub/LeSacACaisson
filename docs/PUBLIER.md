@@ -18,16 +18,24 @@ https://julienlesacapro-hub.github.io/Fiche-Neuro-Standardisee/
 
 ---
 
-# Version d'essai (12.1.1) : la publier à part
+# Version principale (13.0.0) et onglets en essai
 
-La 12.1.1 est une **version d'essai** : `CANAL = 'test'` en tête du script de `index.html` et dans `sw.js`. Elle a sa **propre base de fiches** dans le navigateur (`adp-test`), son **propre cache hors ligne** (`test-adp-…`), son **nom**
-(« ADP TEST ») et son **identifiant d'installation** : elle peut être installée **à côté** de la version principale sans rien se mélanger.
+Depuis la 13.0.0, `CANAL = 'principal'` (en tête du script de `index.html` et dans `sw.js`) : base de fiches **`adp`**, cache hors ligne `adp-…`,
+nom « ADP — accident de plongée », identifiant d'installation `/Fiche-Neuro-Standardisee/`. C'est la base de la version principale :
+**publiée à l'adresse de la version principale** (même dépôt, donc même origine), la 13.0.0 reprend les fiches déjà enregistrées dans le navigateur
+et le dossier de données déjà choisi. Les fiches saisies dans la version d'essai (base `adp-test`) n'y sont pas reprises (elles étaient fictives).
 
-- **Où la publier** : dans un **dépôt séparé** (par exemple `Fiche-Neuro-Standardisee-test`), jamais par-dessus la version principale. Le service worker d'une adresse sert `index.html` pour toute page de son périmètre : deux versions dans le même
-  dépôt s'écraseraient. Procédure : les mêmes que ci-dessous, avec ce dépôt.
-- **Les fiches saisies dans l'essai** n'existent pas dans la version principale (et inversement) : saisissez des données fictives.
-- **À la validation, sur la version principale** : (1) mettre `CANAL = 'principal'` dans `index.html` (ligne `const CANAL`) et dans `sw.js` ; (2) remettre dans `manifest.webmanifest` (et `native/www/manifest.webmanifest`) `name` = « ADP — accident de plongée »,
-  `short_name` = « ADP » et `id` = `/Fiche-Neuro-Standardisee/` ; (3) incrémenter `VERSION` de `sw.js` ; (4) republier comme à la partie 2.
+- **Onglets validés** : la liste `CADRES_VALIDES` (en tête du script, après `cadreOf`) — 1 accident de plongée, 2 OPI, 3 mixte. Leurs fiches
+  s'écrivent dans le dossier de données (`fiches/…json`, `donnees_neuro.csv`) et partent par le couplage, comme avant.
+- **Onglets en essai** (tous les autres cadres, l'afflux massif, les plannings) : utilisables, avec le **bandeau orange** « onglet en essai ».
+  Leurs fiches sont des **fiches de test** : enregistrées dans ce navigateur uniquement ; ni fichier JSON, ni ligne du CSV, ni couplage des fiches.
+  Les plannings d'astreinte et des tables ne sont pas écrits dans `plannings/` (`PLANNINGS_DOSSIER = false`). L'événement d'afflux reste
+  partagé par le couplage (ce n'est pas une fiche).
+- **Valider un onglet** : ajouter son numéro de cadre à `CADRES_VALIDES` (ou mettre `PLANNINGS_DOSSIER = true`), incrémenter `VERSION` de `sw.js`,
+  republier. Ses fiches de test déjà saisies sur un poste seront alors écrites dans le dossier à la prochaine connexion ou relecture : les supprimer avant
+  si elles sont fictives.
+- **Refaire une version d'essai séparée** : `CANAL = 'test'` dans les deux fichiers, `name` « ADP TEST — accident de plongée », `short_name` « ADP test »,
+  `id` `/Fiche-Neuro-Standardisee-test/` dans les deux manifestes, et la publier dans un **dépôt séparé** (sinon les deux versions s'écrasent).
 - **Le couplage Firebase** n'a pas besoin de la publication : voir `docs/COUPLAGE_FIREBASE.md`.
 
 ---

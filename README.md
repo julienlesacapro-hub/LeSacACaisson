@@ -2,7 +2,12 @@
 
 Outil de saisie pour la prise en charge d'un accident de plongée en médecine
 hyperbare : consultation initiale en urgence, consultations de suivi, compte
-rendu de séjour. Auteur : Dr Julien Lesaca. Version 12.8.3 (**version d'essai**, à valider avant la version principale).
+rendu de séjour. Auteur : Dr Julien Lesaca. Version 13.0.0 (**version principale**).
+
+Onglets **validés** : accident de plongée, OPI, mixte — fiches écrites dans le dossier de données
+(`fiches/…json`, `donnees_neuro.csv`). Les autres onglets (CO, embolie gazeuse, autres urgences,
+chronique, off-label, expertise, afflux massif, plannings) sont **en essai** : utilisables, signalés par
+un bandeau, leurs fiches sont des fiches de test conservées sur le poste uniquement (voir `docs/PUBLIER.md`).
 
 Deux sorties, depuis la même saisie :
 

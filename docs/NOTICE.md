@@ -1,4 +1,12 @@
-# ADP — accident de plongée, version 12.8.3 (version d'essai)
+# ADP — accident de plongée, version 13.0.0 (version principale)
+
+> **Onglets validés et onglets en essai (13.0.0).** Seules les fiches d'accident de plongée, d'OPI et mixtes s'écrivent dans le dossier
+> de données (fichier JSON dans `fiches`, ligne de `donnees_neuro.csv`) et partent par le couplage. Les autres onglets — intoxication au CO,
+> embolie gazeuse, autres urgences, consultation chronique, off-label, expertise, afflux massif, plannings d'astreinte et des tables — sont
+> **en essai** : ils s'utilisent normalement, un bandeau orange le rappelle, mais leurs fiches sont des **fiches de test** gardées dans ce
+> navigateur, sur ce poste : rien dans le dossier de données, rien dans le CSV, pas de couplage des fiches, pas de téléchargement automatique
+> du JSON. Les plannings ne sont pas écrits dans `plannings/`. L'événement d'afflux reste partagé par le couplage. Les exports manuels
+> (sauvegarde JSON, CSV téléchargé) contiennent toutes les fiches du poste, fiches de test comprises.
 
 Fichier unique : `index.html`. Aucune dépendance externe, aucun compte. Aucun réseau, sauf deux fonctions facultatives : la dictée vocale, et — depuis la 11.1.1 — le couplage
 entre appareils par Firebase (désactivé par défaut, chiffré de bout en bout, voir *Le couplage entre appareils*).
