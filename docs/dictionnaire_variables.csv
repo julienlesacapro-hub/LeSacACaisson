@@ -805,6 +805,7 @@ chr_info;Information délivrée au patient (Information du patient et compte ren
 chr_info_txt;Éléments expliqués (Information du patient et compte rendu);texte libre
 chr_accord;Décision du patient (Information du patient et compte rendu);"1 = Accepte le traitement ; 2 = Souhaite réfléchir ; 0 = Refuse le traitement"
 chr_copie_mt;Copie du compte rendu au médecin traitant (Information du patient et compte rendu);"1 = OUI ; 0 = NON"
+sc_masquer_asia;Score ASIA - ne pas le mentionner dans la synthese, le CRH et le texte court (Score ASIA dans les comptes rendus);"1 = coche ; vide = non coche"
 ex_cv_l_tachy;Anomalies cardio-vasculaires - Tachycardie (Examen général détaillé);"1 = coche ; 0 = non coche"
 ex_cv_l_brady;Anomalies cardio-vasculaires - Bradycardie (Examen général détaillé);"1 = coche ; 0 = non coche"
 ex_cv_l_irreg;Anomalies cardio-vasculaires - Pouls irrégulier (Examen général détaillé);"1 = coche ; 0 = non coche"

@@ -808,7 +808,7 @@ body.af-on #navbar{display:none!important}
 .af-num{width:80px}
 .af-pc-f{margin-top:8px}
 @media screen and (max-width:560px){ .af-ll{min-width:0;width:100%} .af-seg button{flex:1 1 auto} }
-.emb{border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:2px 0 6px}.emb .row{grid-column:auto}.emb-t{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);font-weight:700;margin:2px 0 4px}
+.emb{border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:2px 0 6px}.emb.plain{border-left:0;padding:0;margin:0}.emb .row{grid-column:auto}.emb-t{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);font-weight:700;margin:2px 0 4px}
 .tbl-g td{vertical-align:top;min-width:150px}.tbl-g th{vertical-align:top}
 .tbl-c{border:1px solid var(--bd);border-radius:6px;padding:3px 5px;margin:2px 0;background:#fff}.tbl-c.an{background:#f3f4f6}
 .tbl-ch{font-size:11.5px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:2px}
@@ -2567,7 +2567,8 @@ const SPEC = [
    hint:'Retire le score MEDSUBHYP de la synthèse, du compte rendu d’hospitalisation, de l’impression et de la ligne Excel ADP ; il reste calculé dans la fiche. La case est reprise sur les autres fiches du dossier.'},
   {k:'sc_masquer_vest', l:'Score vestibulaire', dl:'Score vestibulaire - ne pas le mentionner dans la synthese, le CRH et l impression', t:'check',
    cl:'Ne pas le mentionner dans la synthèse (accident sans atteinte vestibulaire)', full:1, nofill:1,
-   hint:'Retire le score vestibulaire de la synthèse, du compte rendu d’hospitalisation, de l’impression et de la ligne Excel ADP ; il reste calculé dans la fiche. La case est reprise sur les autres fiches du dossier.'}
+   hint:'Retire le score vestibulaire de la synthèse, du compte rendu d’hospitalisation, de l’impression et de la ligne Excel ADP ; il reste calculé dans la fiche. La case est reprise sur les autres fiches du dossier.'},
+  {k:'sc_asia_box', t:'html', fn:()=>embedHTML(['sc_masquer_asia'], '', true), full:1, nofill:1}
 ]},
 
 /* La conclusion de l'examen clinique ferme l'onglet « Examen neurologique » */
@@ -3069,6 +3070,12 @@ const SPEC = [
   {k:'chr_accord', l:'Décision du patient', t:'choice', o:[{v:1,l:'Accepte le traitement',c:'v-ok'},{v:2,l:'Souhaite réfléchir',c:'v-wn'},{v:0,l:'Refuse le traitement',c:'v-ab'}], full:1, dep:['chr_ind_ret',[1]]},
   {k:'chr_copie_mt', l:'Copie du compte rendu au médecin traitant', t:'choice', o:ONA, full:1},
   {k:'chr_cr_box', t:'html', fn:()=>chrCRBox(), full:1, nofill:1}
+]},
+/* 12.8.3 : ne pas mentionner le score ASIA dans les comptes rendus (case affichée dans « Scores dans la synthèse », embedded) */
+{id:'sc_asia_s', t:'Score ASIA dans les comptes rendus', cols:1, page:4, noghost:1, embedded:1, when:()=>false, f:[
+  {k:'sc_masquer_asia', l:'Score ASIA', dl:'Score ASIA - ne pas le mentionner dans la synthese, le CRH et le texte court', t:'check',
+   cl:'Ne pas le mentionner dans le compte rendu (diagnostic retenu autre qu’un accident de désaturation médullaire)', full:1, nofill:1,
+   hint:'Cochée d’office quand le diagnostic retenu n’est pas un accident de désaturation médullaire, décochée quand il l’est ; modifiable. Retire le score ASIA et le niveau neurologique de la synthèse, du compte rendu d’hospitalisation et du texte court ; la grille reste dans la fiche et sur ses pages d’examen.'}
 ]},
 /* 12.4.2 : examen général détaillé, affiché sous chaque « Anomalie … » de l'examen clinique général (embedded) ; en fin de SPEC, les colonnes existantes ne bougent pas */
 {id:'gen_det', t:'Examen général détaillé', cols:1, page:3, noghost:1, embedded:1, when:()=>false, f:[
@@ -3799,7 +3806,7 @@ function computeAll(){
   } else delete d.delai_min;
 
   reprisesInit();
-  adpCalc(); coCalc(); chrCalc(); embCalc(); urgCalc();
+  adpCalc(); coCalc(); chrCalc(); embCalc(); urgCalc(); asiaMasqueCalc();
 
   const au = orlAudio();
   if(au.code===9){ delete d.orl_interp; delete d.orl_interp_txt; }
@@ -4999,6 +5006,7 @@ function setSel(k,val){
 /* case à cocher : cochée = 1, décochée = valeur absente */
 function toggleCheck(k){
   if(REC.d[k]) delete REC.d[k]; else REC.d[k] = 1;
+  if(k==='sc_masquer_asia') REC.d.sc_masquer_asia_man = asiaMasqueAuto(REC.d) === 1 ? 1 : 0;          // le choix de l'utilisateur vaut pour le diagnostic du moment
   pruneDeps(); touch(); refreshField(k);
   if(k==='sc_masquer_msh' || k==='sc_masquer_vest') refreshScores();
 }
@@ -7879,7 +7887,7 @@ function syndromes(X){
     else if(D.tested) N(neu, 'absence de trouble vésico-sphinctérien', 'sph', 'pas de trouble vésico-sphinctérien');
   }
   /* atteinte médullaire, d'après le score ASIA */
-  if(ASIA && ASIA.ais && 'ABCD'.indexOf(ASIA.ais)>=0)
+  if(ASIA && ASIA.ais && 'ABCD'.indexOf(ASIA.ais)>=0 && !(REC && REC.d && REC.d.sc_masquer_asia))
     P(neu, 'atteinte médullaire', 'une atteinte médullaire : '+(ASIA.nli ? 'niveau neurologique '+ASIA.nli+', ' : '')+'AIS '+ASIA.ais, 'asia');
 
   /* examen général */
@@ -8289,7 +8297,7 @@ function narrativeBlocks(){
   /* Score ASIA : les totaux, puis les niveaux quand l'examen n'est pas normal. La préservation sacrée
      ne s'écrit que si elle est absente : sa présence est la règle. */
   const asia = (()=>{
-    if(!(ASIA && ASIA.ais)) return '';
+    if(!(ASIA && ASIA.ais) || d.sc_masquer_asia) return '';          // case « ne pas le mentionner » (12.8.3)
     const a = [];
     if(ASIA.lt!=null) a.push('tact léger '+ASIA.lt+'/112');
     if(ASIA.pp!=null) a.push('piqûre '+ASIA.pp+'/112');
@@ -8636,7 +8644,7 @@ function crhState(f){
   return withRec(f, ()=>{
     const bl = narrativeBlocks(), d = REC.d;
     return {f:f, d:d, bl:bl, X:bl.xf, S:bl.sy, pce:bl.pce, cortRep:corticoRepete(d, fichesAvant()),
-            A:(ASIA && ASIA.ais) ? {ais:ASIA.ais, nli:ASIA.nli, lt:ASIA.lt, pp:ASIA.pp, uems:ASIA.uems, lems:ASIA.lems} : null,
+            A:(ASIA && ASIA.ais && !d.sc_masquer_asia) ? {ais:ASIA.ais, nli:ASIA.nli, lt:ASIA.lt, pp:ASIA.pp, uems:ASIA.uems, lems:ASIA.lems} : null,
             diag:diagnosticTexte(d), ev:evolPartsCRH(d)};
   });
 }
@@ -10307,7 +10315,7 @@ function sortedDB(){
    l'explique (diagnostic) et propose ce qui fonctionne : « Exporter tout en JSON » (dossier choisi, ou archive
    ZIP), téléchargement du JSON à chaque enregistrement, import d'un dossier ou d'une archive.
    ===================================================================== */
-const APP_VERSION = '12.8.2';
+const APP_VERSION = '12.8.3';
 /* hasPicker teste une fonction de l'API au moment de s'en servir : une extension ou un réglage du navigateur peut la retirer */
 const hasPicker = name => { try{ return typeof window[name] === 'function'; }catch(e){ return false; } };
 let FSA = hasPicker('showDirectoryPicker');
@@ -13191,6 +13199,7 @@ function openFiches(){
 /* ---------- aide ---------- */
 function openHelp(){
   modalHTML('<h3>Mode d\'emploi</h3>'+
+  '<p><b>Nouveautés de la 12.8.3 (version d’essai).</b> Dans « Scores dans la synthèse », avec MEDSUBHYP et le score vestibulaire, une case <b>ne pas mentionner le score ASIA</b> dans la synthèse, le compte rendu d’hospitalisation et le texte court ; elle est <b>cochée d’office</b> quand le diagnostic retenu n’est pas un accident de désaturation médullaire (modifiable).</p>'+
   '<p><b>Nouveautés de la 12.8.2 (version d’essai).</b> Le cadre « hors AMM » s’appelle désormais <b>Consultation spécialisée hors indications reconnues (off-label)</b> ; ses titres, son compte rendu et son document imprimé suivent.</p>'+
   '<p><b>Nouveautés de la 12.8.1 (version d’essai) : consultation d’expertise.</b><br>'+
   'Le cadre <b>Consultation d’expertise (professionnelle ou de loisir)</b> s’ouvre (interface proposée, à valider) : pratique et antécédents de plongée, <b>motif</b> (aptitude initiale, reprise après accident, avis après pathologie, recherche de shunt, demande du médecin du travail, expertise médico-légale), activité et demandeur, accident ou pathologie antérieure (type, date, traitement, séquelles, facteur favorisant), '+
@@ -15457,10 +15466,25 @@ function embPrint(){
        pspec('concl','Orientation et commentaires')+'<div class="pbox"><h4>SYNTHÈSE</h4><div class="pb psyn">'+narrativeHTML()+'</div></div>'+pied+'</div>';
   return h;
 }
+/* score ASIA dans les comptes rendus (12.8.3) : 1 = à masquer (diagnostic retenu autre qu'un accident de désaturation médullaire), 0 = à garder (ADD médullaire), null = diagnostic non posé ou ADD sans type */
+function asiaMasqueAuto(d){
+  const g = dgDossier(d), dg = Array.isArray(g.dg_liste) ? g.dg_liste : [], ty = Array.isArray(g.dg_add_types) ? g.dg_add_types : [];
+  if(!dg.length) return null;
+  if(dg.indexOf('add') >= 0) return ty.length ? (ty.indexOf('medullaire') >= 0 ? 0 : 1) : null;
+  return 1;
+}
+/* la case suit le diagnostic ; un choix de l'utilisateur est gardé tant que le diagnostic ne change pas de catégorie */
+function asiaMasqueCalc(){
+  const d = REC.d; if([1,2,3].indexOf(cadreOf(d)) < 0) return;
+  const a = asiaMasqueAuto(d);
+  if(d.sc_masquer_asia_man != null && d.sc_masquer_asia_man !== a) delete d.sc_masquer_asia_man;          // diagnostic changé : la règle reprend la main
+  if(d.sc_masquer_asia_man != null || a == null) return;
+  if(a === 1) d.sc_masquer_asia = 1; else delete d.sc_masquer_asia;
+}
 /* une rubrique « embarquée » (ou une liste de champs) affichée dans une autre : ses champs, avec un intertitre facultatif */
-function embedHTML(src, titre){
+function embedHTML(src, titre, plain){
   const L = Array.isArray(src) ? src.map(k=>FIELDS[k]).filter(Boolean) : ((SPEC.find(s=>s.id===src) || {f:[]}).f);
-  return '<div class="emb">'+(titre ? '<div class="emb-t">'+esc(titre)+'</div>' : '')+L.map(fieldHTML).join('')+'</div>';
+  return '<div class="emb'+(plain ? ' plain' : '')+'">'+(titre ? '<div class="emb-t">'+esc(titre)+'</div>' : '')+L.map(fieldHTML).join('')+'</div>';
 }
 /* un rôle qui n'examine pas (infirmier) : les consultations s'affichent en lecture seule ; l'identification reste modifiable (passer la fiche en « séance de recompression », que l'infirmier peut coter) */
 function astLectureSeule(){
