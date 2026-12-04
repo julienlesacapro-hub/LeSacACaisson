@@ -1,4 +1,63 @@
-# ADP — accident de plongée, version 13.1.0 (version principale)
+# ADP — accident de plongée, version 13.5.0 (version principale)
+
+> **Biologie : bilan renseigné deux fois (13.5.0).** Une colonne collée qui reproduit un prélèvement déjà présent — dans la fiche ou dans une
+> autre fiche du dossier — n'est prise en compte **qu'une fois**. Est un doublon : un prélèvement de **même date et même heure** ayant au moins une
+> analyse en commun (mêmes résultats, résultats différents, en plus ou en moins), ou un prélèvement aux **mêmes analyses et mêmes valeurs** (au moins
+> trois) daté autrement. Une même date et heure **sans analyse en commun** (le gaz du sang puis le bilan du même prélèvement) complète le prélèvement,
+> sans question.
+> - **Notification** : une fenêtre « Bilan déjà renseigné » compare chaque doublon à l'existant (les différences d'emblée, surlignées ; tout le
+>   bilan replié) et propose : **garder l'existant** (par défaut, et si la fenêtre est fermée sans valider), **garder le nouveau** (il remplace
+>   l'existant), **fusionner** (même date et heure : les valeurs nouvelles remplacent les anciennes, les autres restent), **garder les deux**.
+>   Boutons « pour tous » quand plusieurs colonnes sont concernées. Le choix reste accessible depuis le détail de la dernière intégration.
+> - **Garder les deux** : les deux colonnes restent dans le tableau de l'encart, marquées « 1ʳᵉ saisie » / « 2ᵉ saisie (comparaison) », les
+>   valeurs qui diffèrent surlignées ; ✕ sur une colonne pour n'en garder qu'une. Le compte rendu et le CRH montrent les deux (« 2e saisie »).
+> - **Autre fiche du dossier** : elle n'est jamais modifiée. « Garder le nouveau » ajoute le prélèvement à la fiche ouverte en le marquant comme
+>   remplaçant celui de l'autre fiche, que le compte rendu n'affiche plus.
+> - Remplace la règle de la 13.4.0 (« recoller un prélèvement de même date et heure le met à jour ») : c'est désormais un choix du médecin.
+
+
+> **Biologie : plusieurs prélèvements en un seul collage (13.4.0).** L'encart **Biologie (gaz du sang et bilan)** accepte l'export du
+> laboratoire tel quel : **A** analyse, **B** unité, **C** valeurs normales, puis **une colonne de résultats par prélèvement** (D, E, F…), avec
+> les lignes **« Date »** (jj/mm/aaaa) et **« Heure »** (hh:mm) en tête. Ctrl+C dans Excel, Ctrl+V dans la zone : **tout est intégré directement**,
+> chaque colonne devenant un prélèvement daté. Sans ligne « Date », seule la colonne D est lue, datée de la fiche.
+> - **Noms reconnus** : l'unité répétée à la fin du nom (« Sodium mmol/l », « LEUCOCYTES . G/L », « TCMH pg/GR ») et les points de remplissage
+>   sont retirés ; « DFG CKD-EPI H Créat > 80 » est reconnu par son début (au moins deux mots) ; « Ratio TCA (ou TCK) patient/témoin » = TCA (ratio).
+> - **Gaz du sang** : un nom qualifié « veineux » (veineuse, veinx, vnx, vx) ou « artériel » va dans le gaz du sang correspondant s'il en est un
+>   paramètre, sinon dans ses « autres analyses » (sodium veineux, excès de base, pH corrigé T°C…) : il n'écrase jamais un résultat du bilan.
+>   Une colonne dont les seuls résultats reconnus sont des gaz du sang y range aussi ses analyses non reconnues (débit d'oxygène, EtCO₂).
+> - **Contrôles conservés** : unité différente sans équivalence exacte → « Autres analyses » (« Temps de Quick » en secondes ne remplit pas le TP en %) ;
+>   une analyse déjà remplie dans la même colonne → « Autres analyses » ; valeurs vides ou non chiffrées (« Absence », « Non conf. ») ignorées ;
+>   les repères « ( + ) », « ( - ) », « * » après un nombre sont acceptés ; VN négatives (« -3,3 - 2,3 ») lues ; « < 0,0 » : 0 est normal.
+> - **Modifiable** : le tableau de l'encart a une colonne par prélèvement (le plus récent à gauche) ; date, heure et chaque valeur se corrigent
+>   en place (gras rouge hors VN du laboratoire de ce prélèvement) ; ✕ supprime un prélèvement ou une analyse ; « Ajouter une colonne » pour
+>   une saisie manuelle. Recoller un prélèvement de même date et heure le met à jour au lieu de le dupliquer. Le détail de la dernière intégration
+>   (ligne par ligne, destination et motif) se déplie sous la zone de collage.
+> - **Fichier de données** : les colonnes habituelles (gds_*, gaa_*, lab_*, dates) gardent, par encart, le prélèvement **le plus récent** de la
+>   fiche ; la nouvelle colonne **bio_bilans** contient tous les prélèvements (une ligne chacun). Compte rendu et CRH : **tous** les prélèvements
+>   du dossier, une colonne chacun (un même prélèvement collé sur deux fiches n'apparaît qu'une fois).
+> - Les fiches antérieures sont converties à leur ouverture, sans perte. La reprise automatique de l'Hb/Ht du gaz du sang et la proposition du
+>   LDL (Friedewald) ne s'appliquent plus aux fiches tenues par prélèvements : ces valeurs viennent du laboratoire.
+
+
+> **Biologie : un encart unique, collage depuis Excel (13.3.0).** Page « Examens complémentaires », l'encart **Biologie (gaz du sang et bilan)**
+> remplace les encarts gaz du sang veineux, gaz du sang artériel, biologie et autres analyses. Dans Excel, sélectionner les lignes du bilan sur
+> **quatre colonnes** — **A** nom de l'analyse, **B** unité, **C** valeurs normales du laboratoire, **D** résultat — Ctrl+C, puis **Ctrl+V dans la zone**
+> de l'encart. Un aperçu dit, ligne par ligne, où va chaque résultat ; rien n'est écrit avant « Intégrer ». Les résultats intégrés s'affichent
+> en tableau (gaz du sang veineux, artériel, biologie), modifiables et retirables ; une date et une heure de prélèvement pour tout le bilan.
+> - **Reconnaissance des noms** : sans tenir compte de la casse, des accents, du pluriel, d'une unité entre parenthèses, de mots comme « taux de »,
+>   « sérique », « total », « hs », et avec les synonymes usuels (leucocyte = Leucocytes = globules blancs ; TGO = ASAT ; CPK = CK…).
+> - **Lignes ignorées** : résultat vide ou non chiffré (« hémolysé », « négatif ») ; ligne de titre (A seul, B, C, D vides).
+> - **Unité (colonne B)** : comparée à l'unité attendue du champ. Seules des **équivalences exactes** sont appliquées : préfixes métriques
+>   (g/L ↔ g/dL ↔ mg/L ; mmol/L ↔ µmol/L ; ng/mL ↔ µg/mL ; ng/L = pg/mL), G/L = 10⁹/L, /mm³ = 10⁶/L, UI/L = U/L, kPa → mmHg (× 7,50062) ;
+>   la valeur et les VN sont converties, l'aperçu le dit. Une unité d'une **autre nature** (glycémie en g/L ou créatinine en mg/L au lieu de
+>   mmol/L ou µmol/L : il faudrait une masse molaire) **n'est pas convertie** : le résultat va dans « Autres analyses » avec son unité.
+>   Sans unité en colonne B, les VN sont comparées à une fourchette usuelle pour repérer un autre ordre de grandeur.
+> - **Gaz du sang** : artériel ou veineux d'après le nom (« pH artériel », PaO₂, PaCO₂, SaO₂ : artériel ; « pH veineux », PvO₂ : veineux), puis
+>   la dernière ligne de titre (« Gaz du sang artériel »), sinon le choix de l'aperçu (veineux par défaut, mémorisé sur le poste). Hb, Ht, lactates :
+>   gaz du sang sous un titre de gaz du sang, biologie sinon.
+> - **Résultats** : chaque analyse reconnue remplit sa colonne du fichier de données (colonnes inchangées, dont les 35 ajoutées en 13.2.0) ; les VN du
+>   laboratoire, gardées avec la fiche, décident du gras rouge dans l'encart, le compte rendu et le CRH. **Autres analyses** (`lab_autres`) : une
+>   ligne « Nom : valeur unité (VN …) » par analyse non rangée, modifiable, reprise dans le compte rendu et le CRH.
 
 > **Consultation unique (13.1.0).** Sous « Type de consultation », une consultation **initiale** peut être cochée « consultation unique :
 > pas de suivi prévu, elle vaut consultation de sortie ». La **partie sortie** s'ouvre alors en fin de fiche, comme sur une consultation de sortie :
